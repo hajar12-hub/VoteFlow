@@ -89,7 +89,27 @@ The script requires `ACR_NAME` and `ACR_LOGIN_SERVER`; it needs permission to ma
 
 ## Azure DevOps CI
 
-Import this Git repository into Azure Repos or connect Azure Pipelines to GitHub. Create a self-hosted Ubuntu agent only if needed for Docker builds; register it as a service, do not run it as root, and restrict its pool to this project. Create an Azure Resource Manager service connection with least privilege for ACR push. Configure secret/variable values `AGENT_POOL`, `ACR_LOGIN_SERVER`, and `ACR_SERVICE_CONNECTION` in pipeline settings. Do not put service connection IDs, PATs, passwords, or subscription IDs into YAML.
+Import this Git repository into Azure Repos or connect Azure Pipelines to GitHub. Create a self-hosted Ubuntu agent only if needed for Docker builds. In Azure DevOps, create an agent pool, choose **New agent → Linux**, and use the current download URL shown there; the tutorial's fixed 2024 agent package version is stale. Create an agent PAT with **Agent Pools (read, manage)** scope. On the Ubuntu VM:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y docker.io
+sudo usermod -aG docker "$USER"
+mkdir -p "$HOME/azdo-agent" && cd "$HOME/azdo-agent"
+# Download the current Linux x64 tarball from the Azure DevOps agent dialog.
+tar -xzf vsts-agent-linux-x64-*.tar.gz
+export VSTS_AGENT_INPUT_TOKEN="$AZP_AGENT_PAT"
+./config.sh --unattended --url "$AZP_ORG_URL" --auth pat \
+  --pool "$AGENT_POOL" --agent "$HOSTNAME" --work _work --acceptTeeEula
+unset VSTS_AGENT_INPUT_TOKEN AZP_AGENT_PAT
+sudo ./svc.sh install "$USER"
+sudo ./svc.sh start
+docker version
+```
+
+Set `AZP_AGENT_PAT`, `AZP_ORG_URL` (for example `https://dev.azure.com/ORG`), and `AGENT_POOL` in the VM shell first. Log out and reconnect after the Docker group change so the agent service can access the daemon. Run the agent as a non-root user, restrict the pool to this project, and do not use the agent VM as a general-purpose host. Azure documents the [Linux self-hosted agent configuration and service commands](https://learn.microsoft.com/azure/devops/pipelines/agents/linux-agent?view=azure-devops).
+
+Create an Azure Resource Manager service connection with least privilege for ACR push. Configure pipeline variables `AGENT_POOL`, `ACR_LOGIN_SERVER`, and `ACR_SERVICE_CONNECTION` in pipeline settings. Do not put service connection IDs, PATs, passwords, or subscription IDs into YAML.
 
 Create four pipelines from `azure-pipelines/vote.yml`, `vote-processor.yml`, `worker.yml`, and `result.yml`. Shared template defines Build, Test and Push stages. Pipeline OAuth token must have repository contribute rights so `persistCredentials: true` can commit manifests. Enable **Allow scripts to access OAuth token** and grant the build identity `Contribute` to the manifest branch. Consider branch policies to prevent uncontrolled pipeline commits. The pipeline pushes unique `Build.BuildId` tags, then commits the new service image tag for Argo CD.
 

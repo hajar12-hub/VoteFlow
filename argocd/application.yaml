@@ -11,7 +11,7 @@ spec:
     path: k8s
     directory:
       recurse: true
-      exclude: '{secrets.example.yaml}'
+      exclude: secrets.example.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: voting
