@@ -1,0 +1,11 @@
+trigger:
+  branches: { include: [main] }
+  paths: { include: [result/**, azure-pipelines/**, scripts/update-image-tag.sh] }
+extends:
+  template: templates/service-ci.yml
+  parameters:
+    service: result
+    context: result
+    dockerfile: result/Dockerfile
+    validation: python -m py_compile result/app.py
+    testCommand: docker run --rm $(imageRepository):$(imageTag) python -m unittest discover -s tests

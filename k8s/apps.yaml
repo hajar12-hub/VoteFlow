@@ -1,0 +1,103 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: vote-processor, namespace: voting }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: vote-processor } }
+  template:
+    metadata: { labels: { app: vote-processor } }
+    spec:
+      imagePullSecrets: [{ name: acr-pull }]
+      containers:
+      - name: app
+        image: votingacr.azurecr.io/voting/vote-processor:bootstrap
+        ports: [{ name: http, containerPort: 3000 }]
+        env: [{ name: REDIS_URL, valueFrom: { configMapKeyRef: { name: voting-config, key: REDIS_URL } } }]
+        readinessProbe: { httpGet: { path: /healthz, port: http }, initialDelaySeconds: 5, periodSeconds: 5 }
+        livenessProbe: { httpGet: { path: /healthz, port: http }, initialDelaySeconds: 10, periodSeconds: 10 }
+        resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { cpu: 300m, memory: 256Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: vote-processor, namespace: voting }
+spec:
+  selector: { app: vote-processor }
+  ports: [{ name: http, port: 3000, targetPort: http }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: vote, namespace: voting }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: vote } }
+  template:
+    metadata: { labels: { app: vote } }
+    spec:
+      imagePullSecrets: [{ name: acr-pull }]
+      containers:
+      - name: app
+        image: votingacr.azurecr.io/voting/vote:bootstrap
+        ports: [{ name: http, containerPort: 5000 }]
+        env:
+        - { name: VOTE_PROCESSOR_URL, value: "http://vote-processor:3000" }
+        - { name: RESULTS_SERVICE_URL, value: "http://result" }
+        readinessProbe: { httpGet: { path: /healthz, port: http }, initialDelaySeconds: 5, periodSeconds: 5 }
+        livenessProbe: { httpGet: { path: /healthz, port: http }, initialDelaySeconds: 10, periodSeconds: 10 }
+        resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { cpu: 300m, memory: 256Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: vote, namespace: voting }
+spec:
+  type: LoadBalancer
+  selector: { app: vote }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: worker, namespace: voting }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: worker } }
+  template:
+    metadata: { labels: { app: worker } }
+    spec:
+      imagePullSecrets: [{ name: acr-pull }]
+      containers:
+      - name: app
+        image: votingacr.azurecr.io/voting/worker:bootstrap
+        env:
+        - { name: REDIS_URL, valueFrom: { configMapKeyRef: { name: voting-config, key: REDIS_URL } } }
+        - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: voting-secrets, key: POSTGRES_PASSWORD } } }
+        - name: DATABASE_URL
+          value: postgresql://voting_app:$(POSTGRES_PASSWORD)@postgres:5432/voting
+        resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { cpu: 300m, memory: 256Mi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: result, namespace: voting }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: result } }
+  template:
+    metadata: { labels: { app: result } }
+    spec:
+      imagePullSecrets: [{ name: acr-pull }]
+      containers:
+      - name: app
+        image: votingacr.azurecr.io/voting/result:bootstrap
+        ports: [{ name: http, containerPort: 5000 }]
+        env:
+        - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: voting-secrets, key: POSTGRES_PASSWORD } } }
+        - name: DATABASE_URL
+          value: postgresql://voting_app:$(POSTGRES_PASSWORD)@postgres:5432/voting
+        readinessProbe: { httpGet: { path: /healthz, port: http }, initialDelaySeconds: 5, periodSeconds: 5 }
+        livenessProbe: { httpGet: { path: /healthz, port: http }, initialDelaySeconds: 10, periodSeconds: 10 }
+        resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { cpu: 300m, memory: 256Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: result, namespace: voting }
+spec:
+  selector: { app: result }
+  ports: [{ name: http, port: 80, targetPort: http }]

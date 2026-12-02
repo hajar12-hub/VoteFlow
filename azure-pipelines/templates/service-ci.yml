@@ -1,0 +1,71 @@
+parameters:
+  - name: service
+    type: string
+  - name: context
+    type: string
+  - name: dockerfile
+    type: string
+  - name: validation
+    type: string
+  - name: testCommand
+    type: string
+pool:
+  name: $(AGENT_POOL)
+variables:
+  imageRepository: $(ACR_LOGIN_SERVER)/voting/${{ parameters.service }}
+  imageTag: $(Build.BuildId)
+stages:
+- stage: Build
+  jobs:
+  - job: BuildImage
+    steps:
+    - script: docker build -t $(imageRepository):$(imageTag) -f ${{ parameters.dockerfile }} ${{ parameters.context }}
+      displayName: Build versioned container image
+    - script: docker save $(imageRepository):$(imageTag) -o $(Build.ArtifactStagingDirectory)/image.tar
+      displayName: Package image for later pipeline stages
+    - publish: $(Build.ArtifactStagingDirectory)/image.tar
+      artifact: service-image
+- stage: Test
+  dependsOn: Build
+  jobs:
+  - job: Validate
+    steps:
+    - download: current
+      artifact: service-image
+    - script: docker load -i $(Pipeline.Workspace)/service-image/image.tar
+      displayName: Load built image
+    - script: ${{ parameters.validation }}
+      displayName: Validate service source
+    - script: ${{ parameters.testCommand }}
+      displayName: Run service tests in the built image
+      env:
+        IMAGE_REPOSITORY: $(imageRepository)
+        IMAGE_TAG: $(imageTag)
+- stage: Push
+  dependsOn: Test
+  jobs:
+  - job: PushImage
+    steps:
+    - download: current
+      artifact: service-image
+    - script: docker load -i $(Pipeline.Workspace)/service-image/image.tar
+      displayName: Load tested image
+    - task: Docker@2
+      displayName: Push image to ACR
+      inputs:
+        command: push
+        containerRegistry: $(ACR_SERVICE_CONNECTION)
+        repository: voting/${{ parameters.service }}
+        tags: $(imageTag)
+- stage: UpdateGitOps
+  dependsOn: Push
+  condition: succeeded()
+  jobs:
+  - job: UpdateManifest
+    steps:
+    - checkout: self
+      persistCredentials: true
+    - bash: |
+        set -euo pipefail
+        ./scripts/update-image-tag.sh '${{ parameters.service }}' "$(imageTag)"
+      displayName: Commit image tag for Argo CD

@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: voting-config, namespace: voting }
+data:
+  REDIS_URL: redis://redis:6379/0
+  DATABASE_HOST: postgres
+  DATABASE_PORT: "5432"
+  POSTGRES_DB: voting
+  POSTGRES_USER: voting_app

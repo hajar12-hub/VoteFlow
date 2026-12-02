@@ -1,0 +1,11 @@
+trigger:
+  branches: { include: [main] }
+  paths: { include: [vote-processor/**, azure-pipelines/**, scripts/update-image-tag.sh] }
+extends:
+  template: templates/service-ci.yml
+  parameters:
+    service: vote-processor
+    context: vote-processor
+    dockerfile: vote-processor/Dockerfile
+    validation: node --check vote-processor/server.js
+    testCommand: docker run --rm $(imageRepository):$(imageTag) npm test
