@@ -4,7 +4,7 @@ VoteFlow is a six-component voting application: Flask vote UI → Express vote A
 
 ## Résumé description
 
-**VoteFlow — Cloud-Native Voting Platform** | *[Month Year] – [Month Year]*
+**VoteFlow — Cloud-Native Voting Platform** | 
 
 - Built a containerized voting platform with Flask and Express services, Redis-backed vote processing, a Python worker, and PostgreSQL result persistence.
 - Created Docker Compose workflows for local development and Kubernetes manifests for deploying the services to Azure Kubernetes Service.
