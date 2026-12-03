@@ -1,4 +1,4 @@
-name: devops-project-37
+name: voteflow
 services:
   vote:
     build: ./vote

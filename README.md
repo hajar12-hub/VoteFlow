@@ -1,6 +1,17 @@
-# Voting App: CI and GitOps on Azure
+# VoteFlow: Cloud-Native Voting Platform
 
-Small six-component voting application: Flask vote UI → Express vote API → Redis queue → Python worker → PostgreSQL → Flask results UI. This implementation matches the requested service languages. It is a learning sample, not a production election system.
+VoteFlow is a six-component voting application: Flask vote UI → Express vote API → Redis queue → Python worker → PostgreSQL → Flask results UI. It runs locally with Docker Compose and deploys to Azure Kubernetes Service through Azure Pipelines and Argo CD GitOps. This is a learning sample, not a production election system.
+
+## Résumé description
+
+**VoteFlow — Cloud-Native Voting Platform** | *[Month Year] – [Month Year]*
+
+- Built a containerized voting platform with Flask and Express services, Redis-backed vote processing, a Python worker, and PostgreSQL result persistence.
+- Created Docker Compose workflows for local development and Kubernetes manifests for deploying the services to Azure Kubernetes Service.
+- Implemented Azure Pipelines CI to test and build service images, push versioned images to Azure Container Registry, and update Git-tracked deployment manifests.
+- Configured Argo CD to reconcile Kubernetes deployments from Git and roll out image updates; documented health checks, operations, and troubleshooting.
+
+Replace the dates and adjust the bullets to match what you personally implemented and deployed.
 
 ## Architecture
 
